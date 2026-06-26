@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FINAL DRAFT 暗記アプリ</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f4f7f6; color: #333; margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { max-width: 600px; width: 100%; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        h1 { text-align: center; color: #2c3e50; font-size: 24px; margin-bottom: 20px; }
+        .section { margin-bottom: 20px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fafafa; }
+        h3 { margin-top: 0; color: #4a5568; }
+        label { display: inline-block; margin-right: 15px; margin-bottom: 10px; cursor: pointer; }
+        button { width: 100%; padding: 12px; background: #3182ce; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: bold; transition: background 0.2s; }
+        button:hover { background: #2b6cb0; }
+        .quiz-box { display: none; text-align: center; }
+        .question-num { font-size: 14px; color: #718096; margin-bottom: 10px; }
+        .question-text { font-size: 20px; font-weight: bold; color: #1a202c; margin-bottom: 20px; min-height: 60px; display: flex; align-items: center; justify-content: center; }
+        .answer-box { display: none; margin: 20px 0; padding: 15px; background: #edf2f7; border-left: 5px solid #3182ce; border-radius: 4px; font-size: 18px; font-weight: bold; color: #2d3748; text-align: left; }
+        .btn-group { display: flex; gap: 10px; margin-top: 15px; }
+        .btn-secondary { background: #718096; }
+        .btn-secondary:hover { background: #4a5568; }
+        .btn-success { background: #38a169; }
+        .btn-success:hover { background: #2f855a; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 設定画面 -->
+    <div id="setup-screen">
+        <h1>📝 FINAL DRAFT 暗記アプリ</h1>
+        
+        <div class="section">
+            <h3>1. 出題範囲を選択</h3>
+            <label><input type="checkbox" class="lesson-chkbx" value="L4" checked> Lesson 4 (健康1)</label><br>
+            <label><input type="checkbox" class="lesson-chkbx" value="L5" checked> Lesson 5 (健康2)</label><br>
+            <label><input type="checkbox" class="lesson-chkbx" value="L6" checked> Lesson 6 (仕事)</label><br>
+            <label><input type="checkbox" class="lesson-chkbx" value="L7" checked> Lesson 7 (環境1)</label><br>
+            <label><input type="checkbox" class="lesson-chkbx" value="L8" checked> Lesson 8 (環境2)</label>
+        </div>
+
+        <div class="section">
+            <h3>2. 出題モードを選択</h3>
+            <label><input type="radio" name="mode" value="ja-en" checked> 日本文 ➔ 英文</label><br>
+            <label><input type="radio" name="mode" value="en-ja"> 英文 ➔ 日本文</label><br>
+            <label><input type="radio" name="mode" value="exercise"> Exercise（並べ替え問題）</label>
+        </div>
+
+        <button onclick="startQuiz()">テストを始める</button>
+    </div>
+
+    <!-- クイズ画面 -->
+    <div id="quiz-screen" class="quiz-box">
+        <div class="question-num" id="progress-text">Lesson X : Q 1/10</div>
+        <div class="question-text" id="question-field">問題文がここに表示されます</div>
+        
+        <button id="btn-reveal" onclick="revealAnswer()">答えを見る</button>
+        
+        <div class="answer-box" id="answer-field">正解の英文・日本文</div>
+        
+        <div class="btn-group">
+            <button class="btn-secondary" onclick="backToSetup()">最初に戻る</button>
+            <button class="btn-success" id="btn-next" onclick="nextQuestion()" style="display:none;">次の問題へ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const dataset = [
+    // Lesson 4
+    { les: "L4", type: "step1", ja: "祖父は健康だ。", en: "My grandfather is healthy." },
+    { les: "L4", type: "step1", ja: "自粛期間中、健康を維持するよう頑張った。", en: "I tried to stay healthy while I stayed home." },
+    { les: "L4", type: "step1", ja: "運動は健康によい。", en: "Exercising is good for your health." },
+    { les: "L4", type: "step1", ja: "寿命だけでなく、健康寿命についても考える必要がある。", en: "We need to think about healthy life expectancy[healthy lifespan], not just life expectancy." },
+    { les: "L4", type: "step1", ja: "昨日の夜、十分な睡眠をとれなかった。", en: "I did not get[have] enough sleep last night." },
+    { les: "L4", type: "step1", ja: "彼は睡眠不足が原因で、集中できなかった。", en: "He could not focus due to lack of sleep." },
+    { les: "L4", type: "step1", ja: "10 時に目が覚めた。", en: "I woke up at 10." },
+    { les: "L4", type: "step1", ja: "子どもたちは眠りに落ちた。", en: "The children fell asleep." },
+    { les: "L4", type: "step1", ja: "昨日の夜、宿題をやって夜更かしをした。", en: "I stayed up late last night doing my homework." },
+    { les: "L4", type: "step1", ja: "早寝早起きをするべきだ。", en: "You should go to bed early and get up early." },
+    { les: "L4", type: "ex", ja: "[Ex] 私の父は、今年は早寝早起きをするつもりだ。", en: "My father plans to go to bed early and get up early this year." },
+    { les: "L4", type: "ex", ja: "[Ex] 私は健康寿命を延ばすために、ハンバーガーを食べるのをやめると決めた。", en: "I decided to stop eating hamburgers to increase my healthy life expectancy." },
+
+    // Lesson 5
+    { les: "L5", type: "step1", ja: "もっと運動をしないとね。", en: "You need to get more exercise." },
+    { les: "L5", type: "step1", ja: "多くの人は適度な［十分な］運動をしていない。", en: "Many people are not getting enough exercise." },
+    { les: "L5", type: "step1", ja: "定期的に運動していますか？", en: "Do you get regular exercise[exercise regularly]?" },
+    { les: "L5", type: "step1", ja: "運動不足は健康に悪影響を及ぼすおそれがある。", en: "Lack of exercise may be bad for your health." },
+    { les: "L5", type: "step1", ja: "私はバランスのよい食事をとっている。", en: "I eat a (well-)balanced diet." },
+    { les: "L5", type: "step1", ja: "私は食生活［食習慣］を変えた。", en: "I changed my eating habits[my diet]." },
+    { les: "L5", type: "step1", ja: "すごく忙しかったので食事を抜いた。", en: "I was very busy so I skipped a meal." },
+    { les: "L5", type: "step1", ja: "兄は太った。", en: "My brother has gained[put on] weight." },
+    { les: "L5", type: "step1", ja: "彼女は痩せた。", en: "She has lost weight." },
+    { les: "L5", type: "step1", ja: "これは生活習慣病だ。", en: "This is a chronic disease." },
+    { les: "L5", type: "ex", ja: "[Ex] 運動不足によって、体重が増えるかもしれない。", en: "Lack of exercise may result in gaining weight." },
+    { les: "L5", type: "ex", ja: "[Ex] 生活習慣病は、健康でない食習慣のせいで生じることがよくある。", en: "Chronic diseases are often caused by unhealthy eating habits." },
+
+    // Lesson 6
+    { les: "L6", type: "step1", ja: "父が昇進した。", en: "My father got a promotion[got promoted]." },
+    { les: "L6", type: "step1", ja: "私は昇給した。", en: "I got a pay raise." },
+    { les: "L6", type: "step1", ja: "（私たちは）有給休暇をもらえますか？", en: "Do we get a paid vacation?" },
+    { les: "L6", type: "step1", ja: "出張で京都に行った。", en: "I went to Kyoto on a business trip." },
+    { les: "L6", type: "step1", ja: "転職することを考えている。", en: "I am thinking about changing jobs." },
+    { les: "L6", type: "step1", ja: "彼は解雇されるかもしれない。", en: "He might get laid off." },
+    { les: "L6", type: "step1", ja: "日本では多くの人が残業［時間外労働］している。", en: "Many people in Japan work overtime." },
+    { les: "L6", type: "step1", ja: "希望するなら、在宅勤務をしてもよい。", en: "You can work from home if you'd like." },
+    { les: "L6", type: "step1", ja: "フルタイムで働いていますか？", en: "Do you work full-time?" },
+    { les: "L6", type: "step1", ja: "スーパーでアルバイトをしている。", en: "I work part-time at a supermarket." },
+    { les: "L6", type: "ex", ja: "[Ex] 昨日、なぜあなたは社長に社長室に呼ばれたのですか？", en: "Why did the president call you to his office yesterday?" },
+    { les: "L6", type: "ex", ja: "[Ex] この記事では、日本人がいまだに残業している理由が説明されている。", en: "This article explains why Japanese people still work overtime." },
+
+    // Lesson 7
+    { les: "L7", type: "step1", ja: "我々は環境問題について、もっと考える必要がある。", en: "We need to think more about environmental problems[issues]." },
+    { les: "L7", type: "step1", ja: "この袋は環境に優しい。", en: "This bag is environmentally friendly[eco-friendly]." },
+    { les: "L7", type: "step1", ja: "私たちは地球温暖化を止める必要がある。", en: "We need to stop global warming." },
+    { les: "L7", type: "step1", ja: "地球温暖化が進んでいるのは本当だと思う。", en: "I think it is true that the earth is getting warmer and warmer." },
+    { les: "L7", type: "step1", ja: "地球の平均気温は上昇している。", en: "The average global temperature is rising." },
+    { les: "L7", type: "step1", ja: "私たちは2030年までに二酸化炭素の排出量を3%削減するよう努めます。", en: "We will try to reduce carbon dioxide emissions by three percent by 2030." },
+    { les: "L7", type: "step1", ja: "私たちは温室効果ガスの排出を減らすよう、努力する必要がある。", en: "We need to work hard to reduce greenhouse gas emissions." },
+    { les: "L7", type: "step1", ja: "多くの国にとって、海面の上昇は深刻な問題だ。", en: "Rising sea levels is a serious problem for a lot of countries." },
+    { les: "L7", type: "step1", ja: "気候変動の原因は何？", en: "What is climate change caused by?" },
+    { les: "L7", type: "step1", ja: "異常気象が起こる頻度が増えている。", en: "The frequency of abnormal[unusual/extreme] weather has been increasing." },
+    { les: "L7", type: "ex", ja: "[Ex] 異常気象によって、自然災害がたくさん生じた。", en: "Many natural disasters were due to extreme weather." },
+    { les: "L7", type: "ex", ja: "[Ex] 気候変動に適応するハチの能力は驚異的だ。", en: "The ability of bees to adapt to climate change is amazing." },
+
+    // Lesson 8
+    { les: "L8", type: "step1", ja: "この国は天然資源が豊富だ［乏しい］。", en: "This country is rich[poor] in natural resources." },
+    { les: "L8", type: "step1", ja: "化石燃料にはいくつか種類がある。", en: "There are several types of fossil fuels." },
+    { les: "L8", type: "step1", ja: "我が国は代替エネルギーを使うべきだ。 / 我々は代替エネルギーを使うべきだ。", en: "We should use alternative energy sources." },
+    { les: "L8", type: "step1", ja: "我々は持続可能な［再生可能］エネルギーを使うべきだ。", en: "We should use sustainable[renewable] energy." },
+    { les: "L8", type: "step1", ja: "絶滅危惧種のリストがある。", en: "There is a list of endangered species." },
+    { les: "L8", type: "step1", ja: "ウミガメは絶滅の危機に瀕している。", en: "Sea turtles are in danger of extinction." },
+    { les: "L8", type: "step1", ja: "ドードーは17世紀に絶滅した。", en: "The dodo became extinct in the 17th century." },
+    { les: "L8", type: "step1", ja: "生物多様性の損失は危険だ。", en: "Loss of biodiversity is dangerous." },
+    { les: "L8", type: "step1", ja: "人間は多くの動物の生息地の喪失を引き起こしてきた。", en: "Humans have caused loss of habitat of many animals." },
+    { les: "L8", type: "step1", ja: "私たちは学校で生態系について習った。", en: "We learned about the ecosystem at school." },
+    { les: "L8", type: "ex", ja: "[Ex] 私は絶滅の危機に瀕しているホッキョクグマを救いたい。", en: "I want to save polar bears which are in danger of extinction." },
+    { les: "L8", type: "ex", ja: "[Ex] 新聞によると、多くの国が再生可能エネルギーを使おうとしているとのことだ。", en: "The newspaper says that many countries are trying to use renewable energy." }
+];
+
+let activeQuestions = [];
+let currentIndex = 0;
+let currentMode = "ja-en";
+
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+}
+
+function startQuiz() {
+    const selectedLessons = Array.from(document.querySelectorAll('.lesson-chkbx:checked')).map(cb => cb.value);
+    currentMode = document.querySelector('input[name="mode"]:checked').value;
+
+    if (selectedLessons.length === 0) {
+        alert("出題するLessonを最低1つは選んでください！");
+        return;
+    }
+
+    // フィルタリング
+    activeQuestions = dataset.filter(q => {
+        const matchLesson = selectedLessons.includes(q.les);
+        if (currentMode === "exercise") {
+            return matchLesson && q.type === "ex";
+        } else {
+            return matchLesson && q.type === "step1";
+        }
+    });
+
+    if (activeQuestions.length === 0) {
+        alert("該当する問題がありませんでした。設定を見直してください。");
+        return;
+    }
+
+    shuffle(activeQuestions);
+    currentIndex = 0;
+
+    document.getElementById("setup-screen").style.display = "none";
+    document.getElementById("quiz-screen").style.display = "block";
+    
+    showQuestion();
+}
+
+function showQuestion() {
+    const q = activeQuestions[currentIndex];
+    const lessonNum = q.les.replace("L", "");
+    document.getElementById("progress-text").innerText = `Lesson ${lessonNum} (全 ${activeQuestions.length} 問中 ${currentIndex + 1} 問目)`;
+    
+    if (currentMode === "en-ja") {
+        document.getElementById("question-field").innerText = q.en;
+    } else {
+        document.getElementById("question-field").innerText = q.ja;
+    }
+
+    document.getElementById("answer-field").style.display = "none";
+    document.getElementById("btn-reveal").style.display = "block";
+    document.getElementById("btn-next").style.display = "none";
+}
+
+function revealAnswer() {
+    const q = activeQuestions[currentIndex];
+    if (currentMode === "en-ja") {
+        document.getElementById("answer-field").innerText = q.ja;
+    } else {
+        document.getElementById("answer-field").innerText = q.en;
+    }
+    
+    document.getElementById("answer-field").style.display = "block";
+    document.getElementById("btn-reveal").style.display = "none";
+    document.getElementById("btn-next").style.display = "block";
+}
+
+function nextQuestion() {
+    currentIndex++;
+    if (currentIndex < activeQuestions.length) {
+        showQuestion();
+    } else {
+        alert("すべての問題が終了しました！最初に戻ります。");
+        backToSetup();
+    }
+}
+
+function backToSetup() {
+    document.getElementById("setup-screen").style.display = "block";
+    document.getElementById("quiz-screen").style.display = "none";
+}
+</script>
+
+</body>
+</html>
